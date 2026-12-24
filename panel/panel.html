@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q14 · Panel local</title>
+<style>
+:root{
+  --bg:#f2f4f7; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+  --line:#e5e7eb; --accent:#2563eb; --accent-ink:#fff;
+  --ok:#16a34a; --warn:#d97706; --bad:#dc2626; --head:#111827;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 16px}
+.btn{background:var(--accent);color:var(--accent-ink)}
+.btn:hover{filter:brightness(1.1)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn-danger{background:var(--bad);color:#fff}
+.btn-sm{padding:6px 12px;font-size:.9rem}
+input,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.k{font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.v{font-size:1.25rem;font-weight:600;margin-top:2px;word-break:break-all}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:600}
+.b-ok{background:#dcfce7;color:#166534}.b-warn{background:#fef3c7;color:#92400e}.b-bad{background:#fee2e2;color:#991b1b}.b-mut{background:#e5e7eb;color:#374151}
+header{background:var(--head);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .title{font-weight:700;font-size:1.05rem}
+header .sub{color:#9ca3af;font-size:.85rem}
+header .sp{flex:1}
+nav{display:flex;gap:6px;padding:10px 18px 0;flex-wrap:wrap}
+nav button{background:transparent;color:var(--muted);border-bottom:2px solid transparent;border-radius:8px 8px 0 0}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+main{padding:16px 18px 40px;max-width:1100px;margin:0 auto}
+section.tab{display:none}section.tab.on{display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:.9rem}
+.small{font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+pre{background:#0b1020;color:#d1d5db;padding:10px;border-radius:8px;font-size:.78rem;overflow:auto;max-height:300px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--head);color:#fff;padding:11px 20px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;z-index:50}
+#toast.show{opacity:1}
+#toast.err{background:var(--bad)}
+.hidden{display:none!important}
+.err-box{background:#fee2e2;color:#991b1b;border-radius:8px;padding:9px 12px;font-size:.88rem;margin-top:12px}
+.warn-box{background:#fef3c7;color:#92400e;border-radius:8px;padding:9px 12px;font-size:.88rem;margin:10px 0}
+.info-box{background:#eef2ff;color:#3730a3;border-radius:8px;padding:9px 12px;font-size:.88rem;margin:0 0 14px}
+.pw-row{display:flex;gap:6px}.pw-row input{flex:1}
+.band-title{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--ink)}
+.chk input{width:auto}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:100%;max-width:380px;box-shadow:0 4px 24px rgba(0,0,0,.06)}
+.login-card h1{font-size:1.15rem;margin:0 0 4px}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN (portón con contraseña) ============ -->
+<div id="loginView">
+  <div class="login-wrap">
+    <div class="login-card">
+      <h1>🐴 Q14 · Panel local</h1>
+      <p class="muted small" style="margin:4px 0 14px">Acceso solo LAN, con contraseña de administrador (la misma del login web del router).</p>
+      <label>Contraseña</label>
+      <input id="lgPass" type="password" autocomplete="current-password">
+      <div id="lgErr" class="err-box hidden"></div>
+      <button class="btn" id="lgBtn" style="width:100%;margin-top:14px">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="appView" class="hidden">
+<header>
+  <span class="title">Q14 · Panel local</span>
+  <span class="sub" id="hdHost">—</span>
+  <span class="badge b-mut" id="hdRole">—</span>
+  <span class="sp"></span>
+  <button class="btn-sm" id="btnLogout" style="background:transparent;color:#fff;border:1px solid #374151">Salir</button>
+</header>
+<nav>
+  <button data-tab="estado" class="on">Estado</button>
+  <button data-tab="wifi">WiFi</button>
+  <button data-tab="clientes">Clientes</button>
+  <button data-tab="sistema">Sistema</button>
+</nav>
+<main>
+
+  <div class="info-box">🏠 <b>Panel local con contraseña</b> — habla con el router por <code>ubus</code> en el propio equipo (sin sesiones del firmware: su login web está roto). Solo funciona desde tu red local; el WAN no expone nada.</div>
+
+  <!-- ESTADO -->
+  <section class="tab on" id="tab-estado">
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn-ghost btn-sm" id="stRefresh">↻ Actualizar</button>
+      <span class="muted small" id="stWhen"></span>
+    </div>
+    <div class="grid" id="stGrid"></div>
+    <div class="card" style="margin-top:14px">
+      <div class="k">Redes</div>
+      <div id="stNet" style="margin-top:8px">—</div>
+    </div>
+  </section>
+
+  <!-- WIFI -->
+  <section class="tab" id="tab-wifi">
+    <div class="warn-box">⚠️ Al guardar, la radio puede reiniciarse y los clientes se reconectarán brevemente. La contraseña WiFi <b>no puede contener el carácter $</b> (bug del firmware: tumbo las radios 2.4/5G).</div>
+    <div id="wifiWrap"><div class="muted">Cargando…</div></div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section class="tab" id="tab-clientes">
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn-ghost btn-sm" id="clRefresh">↻ Actualizar</button>
+    </div>
+    <div class="card">
+      <div class="k">Servidor DHCP (LAN)</div>
+      <div id="clDhcp" style="margin-top:8px">—</div>
+    </div>
+    <div class="card">
+      <div class="k">Clientes DHCP</div>
+      <div id="clList" style="margin-top:8px">—</div>
+    </div>
+    <div class="card">
+      <div class="k">Clientes WiFi por banda</div>
+      <div id="clWifi" style="margin-top:8px">—</div>
+    </div>
+  </section>
+
+  <!-- SISTEMA -->
+  <section class="tab" id="tab-sistema">
+    <div class="card">
+      <div class="k">Reiniciar router</div>
+      <p class="muted small">Corta la red unos 60-90 segundos.</p>
+      <button class="btn-danger" id="syReboot">Reiniciar ahora</button>
+      <div id="syRebootMsg" class="muted small" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="k">Zona horaria</div>
+      <div id="syTz" style="margin-top:8px">—</div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="k">Eventos del sistema</div>
+        <button class="btn-ghost btn-sm" id="evRefresh">↻ Actualizar</button>
+      </div>
+      <div id="syEvents" style="margin-top:8px">—</div>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= utilidades ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+let toastTimer = null;
+
+function toast(msg, isErr){
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = isErr ? "err show" : "show";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.className="", 3800);
+}
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtUp(sec){
+  sec = Number(sec)||0;
+  const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
+  return (d?d+"d ":"")+(h?h+"h ":"")+m+"m";
+}
+function fmtKB(kb){ kb=Number(kb)||0; return kb>1024*1024 ? (kb/1024/1024).toFixed(1)+" GB" : (kb/1024).toFixed(0)+" MB"; }
+
+/* unregister del service worker viejo del SPA original (evita cachés raras) */
+if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+
+/* ================= portón (token) ================= */
+const TOKEN_KEY = "q14token";
+const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
+const setToken = t => localStorage.setItem(TOKEN_KEY, t);
+const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+
+function lgError(m){ const e=$("#lgErr"); e.textContent=m; e.classList.remove("hidden"); }
+function showLogin(msg){
+  $("#appView").classList.add("hidden");
+  $("#loginView").classList.remove("hidden");
+  $("#lgPass").value = "";
+  if (msg) lgError(msg); else $("#lgErr").classList.add("hidden");
+  setTimeout(()=>$("#lgPass").focus(), 50);
+}
+function showApp(){
+  $("#loginView").classList.add("hidden");
+  $("#appView").classList.remove("hidden");
+}
+
+/* ================= capa API =================
+   Va a /cgi-bin/q14api (proxy ubus con whitelist + portón con token, en el
+   propio router). Un `ubus call` local como root no necesita sesión del
+   firmware (cuyo login está roto desde el navegador), pero el proxy exige
+   el token del portón. El CGI devuelve el JSON de ubus tal cual:
+   {statusCode, statusString, result}. */
+async function rpc(obj, method, args){
+  args = args || {};
+  const ctl = new AbortController();
+  const to = setTimeout(()=>ctl.abort(), 20000);
+  let r, j;
+  try{
+    r = await fetch("/cgi-bin/q14api", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", "X-Q14-Token":getToken()},
+      signal:ctl.signal,
+      body: JSON.stringify({obj, method, token:getToken(), args})
+    });
+    j = await r.json();
+  } finally { clearTimeout(to); }
+  if (r.status === 401 || (j && j.statusCode === 401)){
+    clearToken();
+    showLogin("Sesión expirada — ingresá la contraseña de nuevo");
+    const err = new Error("Sesión expirada"); err.code = 401;
+    throw err;
+  }
+  if (!j || typeof j !== "object") throw new Error("Respuesta inválida del router");
+  if (j.statusCode === 9000) return j.result ?? {};
+  throw new Error(j.error || j.statusString || "Error del router");
+}
+function handleErr(e){ toast(String(e && e.message || e), true); }
+
+async function gateLogin(){
+  $("#lgErr").classList.add("hidden");
+  const p = $("#lgPass").value;
+  if (!p){ lgError("Ingresá la contraseña"); return; }
+  const btn = $("#lgBtn");
+  btn.disabled = true; btn.textContent = "Ingresando…";
+  try{
+    const r = await fetch("/cgi-bin/q14api", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({gate:"login", password:p})
+    });
+    const j = await r.json();
+    if (j && j.statusCode === 9000 && j.result && j.result.token){
+      setToken(j.result.token);
+      $("#lgPass").value = "";
+      showApp();
+      await enterApp();
+    } else {
+      lgError((j && j.error) || "Contraseña incorrecta");
+    }
+  }catch(e){
+    lgError("No se contactó el router: " + (e && e.message || e));
+  }
+  btn.disabled = false; btn.textContent = "Entrar";
+}
+$("#lgBtn").addEventListener("click", gateLogin);
+$("#lgPass").addEventListener("keydown", e => { if (e.key === "Enter") gateLogin(); });
+$("#btnLogout").addEventListener("click", () => { clearToken(); showLogin(); });
+
+async function enterApp(){
+  try{
+    const sw = await rpc("zoui.dashboard","getAllSwInfo");
+    $("#hdHost").textContent = (sw.HostName || "Q14") + " · fw " + String(sw.SwVersion||"").replace(/\s*\n\s*/g," ");
+    const role = await rpc("zoui.system","getDeviceRole");
+    const rb = $("#hdRole");
+    const r = Number(role.Role);
+    rb.textContent = r === 1 ? "Master" : (r === 2 ? "Agente" : "Rol "+r);
+    rb.className = "badge " + (r === 1 ? "b-ok" : "b-warn");
+  }catch(e){ handleErr(e); }
+  loadEstado(); loadWifi(); loadClientes(); loadSistema();
+}
+
+/* ================= tabs ================= */
+$$("nav button").forEach(b=>b.addEventListener("click", ()=>{
+  $$("nav button").forEach(x=>x.classList.remove("on"));
+  $$("section.tab").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  $("#tab-"+b.dataset.tab).classList.add("on");
+  if (b.dataset.tab === "estado") loadEstado();
+  if (b.dataset.tab === "wifi") loadWifi();
+  if (b.dataset.tab === "clientes") loadClientes();
+  if (b.dataset.tab === "sistema") loadSistema();
+}));
+
+/* ================= ESTADO ================= */
+function kv(k, v, badge){
+  return `<div class="card"><div class="k">${esc(k)}</div><div class="v">${v}${badge||""}</div></div>`;
+}
+async function loadEstado(){
+  $("#stWhen").textContent = "actualizando…";
+  try{
+    const [net, cpu, mem, temp, up, sw, role] = await Promise.all([
+      rpc("zoui.dashboard","getAllNetworkInfo").catch(()=>null),
+      rpc("zoui.dashboard","getCpu").catch(()=>null),
+      rpc("zoui.dashboard","getMemory").catch(()=>null),
+      rpc("zoui.dashboard","getTemperature").catch(()=>null),
+      rpc("zoui.dashboard","getUpTime").catch(()=>null),
+      rpc("zoui.dashboard","getAllSwInfo").catch(()=>null),
+      rpc("zoui.system","getDeviceRole").catch(()=>null),
+    ]);
+    const cards = [];
+    if (sw) cards.push(kv("Modelo / FW", esc(sw.ModelName||"—") + ' <span class="small muted">' + esc(String(sw.SwVersion||"").replace(/\s*\n\s*/g," ")) + "</span>"));
+    if (up) cards.push(kv("Uptime", esc(fmtUp(up.UpTime))));
+    if (cpu) cards.push(kv("CPU", esc(cpu.CpuUsageRate ? Number(cpu.CpuUsageRate).toFixed(1)+" %" : "—")));
+    if (mem) cards.push(kv("Memoria", esc((mem.MemUsed??"—")+" %") + ' <span class="small muted">' + esc(fmtKB(mem.MemAvailable)+" libres") + "</span>"));
+    if (temp) cards.push(kv("Temperatura", esc(temp.Temperature+" °C"), temp.Temperature>85?' <span class="badge b-bad">alta</span>':(temp.Temperature>75?' <span class="badge b-warn">tibia</span>':'')));
+    if (role) cards.push(kv("Rol mesh", role.Role===1?"Master":(role.Role===2?"Agente":"Rol "+role.Role)));
+    $("#stGrid").innerHTML = cards.join("") || '<div class="card muted">Sin datos</div>';
+
+    if (net){
+      const lan = net.LanInfo||{}, wan = (net.WanInfo&&net.WanInfo[0])||{}, guest = net.GuestInfo||{};
+      const wanBadge = wan.Status === "up" || wan.Status === "connected"
+        ? '<span class="badge b-ok">conectada</span>'
+        : '<span class="badge b-warn">'+esc(wan.Status||"?")+"</span>";
+      $("#stNet").innerHTML = `
+        <table>
+          <tr><th>LAN</th><td>${esc(lan.IpAddr||"—")} <span class="muted small">(${esc(lan.MacAddr||"")})</span> ${lan.DhcpServerEnable?'<span class="badge b-ok">DHCP on</span>':'<span class="badge b-mut">DHCP off</span>'}</td></tr>
+          <tr><th>WAN</th><td>${wanBadge} ${esc(wan.IpAddr||"sin IP")} <span class="muted small">${esc(wan.ConnType||"")}</span></td></tr>
+          <tr><th>Guest</th><td>${esc(guest.IpAddr||"—")} ${guest.Status==="up"?'<span class="badge b-ok">up</span>':'<span class="badge b-mut">down</span>'}</td></tr>
+        </table>`;
+    }
+    $("#stWhen").textContent = "actualizado " + new Date().toLocaleTimeString();
+  }catch(e){ handleErr(e); }
+}
+$("#stRefresh").addEventListener("click", loadEstado);
+
+/* ================= WIFI ================= */
+const BANDS = [
+  {idx:0, name:"2.4 GHz"},
+  {idx:1, name:"5 GHz"},
+  {idx:2, name:"6 GHz"},
+];
+async function loadWifi(){
+  const wrap = $("#wifiWrap");
+  wrap.innerHTML = '<div class="muted">Cargando…</div>';
+  const cardsHtml = [];
+  for (const b of BANDS){
+    try{
+      const g = await rpc("zoui.wifi","getWiFiGeneral",{Index:b.idx});
+      const ap = (g.MainAPs && g.MainAPs[0]) || null;
+      if (!ap){ cardsHtml.push(`<div class="card"><div class="band-title"><b>${b.name}</b></div><div class="muted">sin datos (Index ${b.idx})</div></div>`); continue; }
+      cardsHtml.push(`
+      <div class="card" data-band="${b.idx}">
+        <div class="band-title">
+          <b>${b.name}</b>
+          <span class="badge ${ap.RadioEn?"b-ok":"b-mut"}">${ap.RadioEn?"activa":"apagada"}</span>
+          <span class="badge b-mut">${Number(ap.StaNum)||0} clientes</span>
+          <span class="sp" style="flex:1"></span>
+          <span class="muted small">canal ${esc(ap.Channel)}${ap.AutoChannel?" (auto)":""} · ancho ${esc(ap.Bandwidth)}</span>
+        </div>
+        <label>SSID</label>
+        <input data-f="SSID" value="${esc(ap.SSID)}" maxlength="32">
+        <label>Contraseña</label>
+        <div class="pw-row">
+          <input data-f="PresharedKey" type="password" value="${esc(ap.PresharedKey)}">
+          <button class="btn-ghost btn-sm" data-act="eye">👁</button>
+        </div>
+        <div class="row" style="margin-top:12px;justify-content:space-between">
+          <label class="chk"><input type="checkbox" data-f="RadioEn" ${ap.RadioEn?"checked":""}> Radio activada</label>
+          <button class="btn btn-sm" data-act="save">Guardar cambios</button>
+        </div>
+      </div>`);
+    }catch(e){
+      cardsHtml.push(`<div class="card"><div class="band-title"><b>${b.name}</b></div><div class="err-box">${esc(e.message)}</div></div>`);
+    }
+  }
+  wrap.innerHTML = cardsHtml.join("");
+
+  // interactuar
+  $$("#wifiWrap [data-act=eye]").forEach(btn=>btn.addEventListener("click", ()=>{
+    const inp = btn.parentElement.querySelector("input");
+    inp.type = inp.type === "password" ? "text" : "password";
+  }));
+  $$("#wifiWrap .card").forEach(card=>{
+    const saveBtn = card.querySelector("[data-act=save]");
+    if (saveBtn) saveBtn.addEventListener("click", ()=>saveBand(card));
+  });
+}
+async function saveBand(card){
+  const idx = Number(card.dataset.band);
+  const get = f => card.querySelector(`[data-f=${f}]`);
+  const ssid = get("SSID").value.trim();
+  const pw = get("PresharedKey").value;
+  const radioOn = get("RadioEn").checked;
+
+  if (!ssid){ toast("El SSID no puede estar vacío", true); return; }
+  if (ssid.length > 32){ toast("SSID: máximo 32 caracteres", true); return; }
+  if (pw && pw.includes("$")){ toast("La contraseña WiFi NO puede contener $ (bug del firmware: tumbo las radios 2.4/5G)", true); return; }
+  if (pw && (pw.length < 8 || pw.length > 63)){ toast("Contraseña: entre 8 y 63 caracteres", true); return; }
+  if (!confirm("¿Guardar cambios en "+(BANDS.find(b=>b.idx===idx)||{}).name+"?\n\nLa radio puede reiniciarse y los clientes se reconectarán.")) return;
+
+  try{
+    const g = await rpc("zoui.wifi","getWiFiGeneral",{Index:idx});
+    const ap = (g.MainAPs && g.MainAPs[0]) || {};
+    // mandar solo los campos del contrato del método, con los valores actuales + cambios
+    const payload = {
+      Index: idx,
+      SSID: ssid,
+      BroadcastSSID: ap.BroadcastSSID !== false,
+      WirelessMode: ap.WirelessMode,
+      BGProtection: ap.BGProtection,
+      Bandwidth: ap.Bandwidth,
+      Channel: ap.Channel,
+      AutoChannel: ap.AutoChannel,
+      AuthMode: ap.AuthMode,
+      EncrypType: ap.EncrypType,
+      PresharedKey: pw,
+      KeyInterval: ap.KeyInterval,
+      RadioEn: radioOn,
+    };
+    await rpc("zoui.wifi","setWiFiGeneral", payload);
+    toast("Guardado ✓ — el WiFi puede reiniciarse unos segundos");
+    setTimeout(loadWifi, 4000);
+  }catch(e){ handleErr(e); }
+}
+
+/* ================= CLIENTES ================= */
+function renderList(el, list, cols){
+  if (!list || !list.length){ el.innerHTML = '<div class="muted">Nada por ahora.</div>'; return; }
+  let h = "<table><tr>" + cols.map(c=>"<th>"+esc(c[0])+"</th>").join("") + "</tr>";
+  for (const it of list){
+    h += "<tr>" + cols.map(c=>"<td>"+esc(typeof it[c[1]]==="object"?JSON.stringify(it[c[1]]):(it[c[1]]??"—"))+"</td>").join("") + "</tr>";
+  }
+  el.innerHTML = h + "</table>";
+}
+async function loadClientes(){
+  // DHCP config + lista
+  try{
+    const d = await rpc("zoui.lan","getLanDHCP");
+    $("#clDhcp").innerHTML = `<table>
+      <tr><th>Servidor</th><td>${d.DHCPEn?'<span class="badge b-ok">activo</span>':'<span class="badge b-mut">apagado</span>'}</td></tr>
+      <tr><th>Rango</th><td>192.168.1.${esc(d.IPAddrStart)} – 192.168.1.${esc(d.IPAddrEnd)}</td></tr>
+      <tr><th>Lease</th><td>${esc(Math.round((Number(d.LeaseTime)||0)/3600*10)/10)} h</td></tr>
+      <tr><th>Puertas de enlace</th><td>${esc(d.DefGatewayAddr||"—")}</td></tr>
+    </table>`;
+    renderList($("#clList"), d.ClientList||d.ReservedAddrs||[], [["MAC","MacAddr"],["IP","IpAddr"],["Nombre","HostName"]]);
+    if ((!d.ClientList || !d.ClientList.length) && (!d.ReservedAddrs || !d.ReservedAddrs.length)){
+      $("#clList").innerHTML = '<div class="muted">Sin leases activos registrados. (Si un equipo está conectado con IP fija no aparece acá.)</div>';
+    }
+  }catch(e){ $("#clDhcp").innerHTML = '<div class="err-box">'+esc(e.message)+"</div>"; }
+
+  // WiFi STA por banda
+  const parts = [];
+  for (const b of BANDS){
+    try{
+      const s = await rpc("zoui.wifi","getWiFiStaInfo",{Index:b.idx});
+      const arr = s.Stations || s.StaInfo || s.staInfo || s.List || (Array.isArray(s)?s:null);
+      parts.push(`<div style="margin-bottom:10px"><b class="small">${b.name}</b></div>` + (arr && arr.length
+        ? renderList2(arr)
+        : '<div class="muted small">sin clientes associate</div>'));
+    }catch(e){
+      parts.push(`<div style="margin-bottom:10px"><b class="small">${b.name}</b></div><div class="muted small">sin datos (${esc(e.message)})</div>`);
+    }
+  }
+  $("#clWifi").innerHTML = parts.join("");
+}
+function renderList2(arr){
+  // defensivo: mostramos claves conocidas si existen, si no JSON crudo
+  const known = [["MAC","MacAddr"],["MAC","MACAddr"],["IP","IpAddr"],["IP","IPAddr"],["Nombre","HostName"],["Nombre","hostname"],["Señal","Rssi"],["Señal","Signal"]];
+  const sample = arr[0] || {};
+  const cols = known.filter(c=>c[1] in sample);
+  if (!cols.length) return "<pre>"+esc(JSON.stringify(arr,null,1))+"</pre>";
+  let h = "<table><tr>"+cols.map(c=>"<th>"+esc(c[0])+"</th>").join("")+"</tr>";
+  for (const it of arr) h += "<tr>"+cols.map(c=>"<td>"+esc(it[c[1]]??"—")+"</td>").join("")+"</tr>";
+  return h+"</table>";
+}
+$("#clRefresh").addEventListener("click", loadClientes);
+
+/* ================= SISTEMA ================= */
+async function loadSistema(){
+  // Zona horaria
+  try{
+    const ti = await rpc("zoui.dashboard","getTimeInfo").catch(()=>rpc("zoui.system","getTimeInfo"));
+    let zoneOpts = "";
+    try{
+      const tz = await rpc("zoui.system","getTimeZoneTable");
+      const arr = tz.TimeZoneTable || tz.Table || tz.list || (Array.isArray(tz)?tz:[]);
+      if (Array.isArray(arr) && arr.length){
+        for (const z of arr){
+          const name = typeof z === "string" ? z : (z.ZoneName || z.zonename || z.name || z.Name || JSON.stringify(z));
+          const cur = ti && (ti.ZoneName === name || ti.ZoneNameSlot === name);
+          zoneOpts += `<option ${cur?"selected":""} value="${esc(name)}">${esc(name)}</option>`;
+        }
+      }
+    }catch(e){ /* sin tabla: fallback manual */ }
+    const curZone = ti ? (ti.ZoneName || ti.Zone || "?") : "?";
+    $("#syTz").innerHTML = `
+      <div class="muted small" style="margin-bottom:8px">Zona actual: <b>${esc(curZone)}</b> · hora del router: ${ti && ti.SystemTimeSlot ? esc(new Date(Number(ti.SystemTimeSlot)*1000).toLocaleString()) : "—"} ${ti && (ti.SystemTimeOffset||ti.TimeOffset) ? "<span class='muted'>("+esc(ti.SystemTimeOffset||ti.TimeOffset)+")</span>":""}</div>
+      <div class="row"><select id="tzSel" style="max-width:280px">${zoneOpts||'<option value="">(sin tabla)</option>'}</select><input id="tzManual" placeholder="o escribí una: America/Mexico_City" style="max-width:280px"><button class="btn btn-sm" id="tzApply">Aplicar zona</button></div>
+      <div class="muted small" style="margin-top:8px">La tabla del firmware viene cortada (pocas zonas); si la tuya no está, escribila a mano (nombre IANA). Ojo: el router está sin Internet (WAN desconectada), así que la hora no se sincroniza sola hasta que conectes el módem.</div>`;
+    const apply = async ()=>{
+      const name = ($("#tzManual") && $("#tzManual").value.trim()) || ($("#tzSel") ? $("#tzSel").value : "");
+      if (!name){ toast("Elegí una zona", true); return; }
+      try{ await rpc("zoui.system","setTimeZone",{ZoneName:name}); toast("Zona horaria aplicada ✓"); loadSistema(); }
+      catch(e){ handleErr(e); }
+    };
+    const b = $("#tzApply"); if (b) b.addEventListener("click", apply);
+  }catch(e){ $("#syTz").innerHTML = '<div class="err-box">'+esc(e.message)+"</div>"; }
+
+  // Eventos
+  loadEventos();
+}
+async function loadEventos(){
+  try{
+    const ev = await rpc("zoui.system","getEvent",{Count:30});
+    const arr = ev.Event || [];
+    if (!arr.length){ $("#syEvents").innerHTML = '<div class="muted">Sin eventos registrados.</div>'; return; }
+    const sample = arr[0] || {};
+    const cols = Object.keys(sample).slice(0,6);
+    let h = "<table><tr>"+cols.map(c=>"<th>"+esc(c)+"</th>").join("")+"</tr>";
+    for (const it of arr.slice(0,30)) h += "<tr>"+cols.map(c=>"<td>"+esc(typeof it[c]==="object"?JSON.stringify(it[c]):it[c])+"</td>").join("")+"</tr>";
+    $("#syEvents").innerHTML = h+"</table>";
+  }catch(e){ $("#syEvents").innerHTML = '<div class="err-box">'+esc(e.message)+"</div>"; }
+}
+$("#evRefresh").addEventListener("click", loadEventos);
+
+$("#syReboot").addEventListener("click", async ()=>{
+  if (!confirm("¿Reiniciar el router ahora?\n\nLa red cae ~60-90 segundos.")) return;
+  const msg = $("#syRebootMsg");
+  try{
+    await rpc("zoui.system","setReboot");
+    msg.textContent = "Reiniciando… esperando a que vuelva (hasta 3 min)";
+    let tries = 0;
+    const poll = setInterval(async ()=>{
+      tries++;
+      try{
+        await rpc("zoui.dashboard","getModelName");
+        clearInterval(poll);
+        msg.textContent = "¡Router de vuelta! Panel listo.";
+        loadEstado();
+      }catch(e){
+        if (tries > 36){ clearInterval(poll); msg.textContent = "Sigue reiniciando… recargá la página en un rato."; }
+      }
+    }, 5000);
+  }catch(e){ handleErr(e); }
+});
+
+/* ================= boot ================= */
+(async function boot(){
+  if (!getToken()){ showLogin(); return; }
+  try{
+    await rpc("zoui.dashboard","getModelName");   // valida el token guardado
+    showApp();
+    await enterApp();
+  }catch(e){
+    if (!(e && e.code === 401)) showLogin("No se contactó el router: " + (e && e.message || e));
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+#!/bin/sh
+# /www/cgi-bin/q14api — Q14 panel local: proxy ubus con whitelist + portón con contraseña.
+#
+# MODOS:
+#  gate:  POST {"gate":"login","password":"***"}
+#         Verifica la password contra /etc/shadow (cuenta admin, MD5-crypt $1$)
+#         — la misma fuente de verdad del login del firmware. Si ok, emite un
+#         token (UUID) con vigencia de 7 dias en /tmp/q14panel.auth (se limpia
+#         al reiniciar el router). Devuelve {"statusCode":9000,"result":{"token":...,"ttl":...}}
+#         Password incorrecta -> 403 (+ sleep 2s anti-fuerza-bruta).
+#  api:   POST {"obj":..,"method":..,"token":"***","args":{..}}  (o header X-Q14-Token)
+#         Requiere token valido -> si no, 401. Luego whitelist -> ubus call.
+#
+# Por que proxy y no el login del firmware: fn_login rechaza SIEMPRE los
+# logines originados desde el navegador (9003, verificado 6/6 incluso via
+# CGI). Un `ubus call` local como root no necesita sesion, asi que el panel
+# usa este proxy y nunca toca fn_login.
+#
+# Seguridad: solo metodos de la whitelist; todo lo demas (zoui.account,
+# setFactory, backupConfig, firewall, vpn, ...) -> 403. uhttpd solo escucha
+# en la LAN (el WAN no tiene IP publica). Para quitar el panel entero:
+#   rm /www/panel.html /www/cgi-bin/q14api
+[ "$REQUEST_METHOD" = "POST" ] || {
+	printf 'Status: 405 Method Not Allowed\r\nContent-Type: application/json\r\n\r\n{"statusCode":405,"error":"POST only"}'
+	exit 0
+}
+CL="${CONTENT_LENGTH:-0}"
+BODY=$(head -c "$CL" 2>/dev/null)
+
+getstr() { printf '%s' "$BODY" | sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p"; }
+
+GATE=$(getstr gate)
+TOK_HDR="${HTTP_X_Q14_TOKEN:-}"
+TOK_BODY=$(getstr token)
+[ -n "$TOK_HDR" ] || TOK_HDR="$TOK_BODY"
+
+# ================= MODO GATE (login del panel) =================
+if [ "$GATE" = "login" ]; then
+	PASS=$(getstr password)
+	HASH=$(grep '^admin:' /etc/shadow 2>/dev/null | cut -d: -f2)
+	if [ "$(printf '%s' "$HASH" | cut -c1-3)" = '$1$' ]; then
+		SALT=$(printf '%s' "$HASH" | cut -d'$' -f3)
+		CALC=$(openssl passwd -1 -salt "$SALT" "$PASS" 2>/dev/null)
+		if [ -n "$CALC" ] && [ "$CALC" = "$HASH" ]; then
+			TOK=$(cat /proc/sys/kernel/random/uuid 2>/dev/null)
+			if [ -z "$TOK" ]; then
+				printf 'Content-Type: application/json\r\n\r\n{"statusCode":500,"error":"no se pudo generar token"}'
+				exit 0
+			fi
+			EXP=$(( $(date +%s) + 604800 ))
+			printf '%s %s\n' "$TOK" "$EXP" > /tmp/q14panel.auth
+			chmod 600 /tmp/q14panel.auth
+			logger -t q14panel "gate: login OK from=$REMOTE_ADDR"
+			printf 'Content-Type: application/json\r\n\r\n{"statusCode":9000,"result":{"token":"%s","ttl":604800}}' "$TOK"
+			exit 0
+		fi
+	fi
+	sleep 2
+	logger -t q14panel "gate: login FAIL from=$REMOTE_ADDR"
+	printf 'Content-Type: application/json\r\n\r\n{"statusCode":403,"error":"Contraseña incorrecta"}'
+	exit 0
+fi
+
+# ================= MODO API (token obligatorio) =================
+NOW=$(date +%s)
+LINE=$(cat /tmp/q14panel.auth 2>/dev/null)
+VTOK=$(printf '%s' "$LINE" | cut -d' ' -f1)
+VEXP=$(printf '%s' "$LINE" | cut -d' ' -f2)
+if [ -z "$VTOK" ] || [ -z "$VEXP" ] || [ "$TOK_HDR" != "$VTOK" ] || [ "$NOW" -ge "$VEXP" ]; then
+	printf 'Status: 401 Unauthorized\r\nContent-Type: application/json\r\n\r\n{"statusCode":401,"error":"token invalido o expirado"}'
+	exit 0
+fi
+
+OBJ=$(getstr obj)
+M=$(getstr method)
+ARGS=$(printf '%s' "$BODY" | sed -n 's/.*"args"[[:space:]]*:[[:space:]]*\(.*\)}[[:space:]]*$/\1/p')
+[ -n "$ARGS" ] || ARGS='{}'
+
+# sanidad: obj/method deben ser identificadores simples (defensa profunda)
+case "$OBJ$M" in
+	*[!a-zA-Z0-9._]*)
+		printf 'Content-Type: application/json\r\n\r\n{"statusCode":400,"error":"bad obj or method"}'
+		exit 0
+		;;
+esac
+
+# whitelist: lecturas del panel + escrituras seguras.
+ok=0
+case "$OBJ" in
+	zoui.dashboard)
+		case "$M" in get*) ok=1 ;; esac
+		;;
+	zoui.wifi)
+		case "$M" in
+			getWiFiGeneral|getWiFiGuest|getWiFiStaInfo|getWiFiMeshList|getWiFiMeshGeneral|setWiFiGeneral|setWiFiGuest) ok=1 ;;
+		esac
+		;;
+	zoui.lan)
+		case "$M" in getLanDHCP|getLanIP) ok=1 ;; esac
+		;;
+	zoui.system)
+		case "$M" in
+			getDeviceRole|getTimeInfo|getTimeZoneTable|getEvent|setTimeZone|setReboot) ok=1 ;;
+		esac
+		;;
+esac
+if [ "$ok" != 1 ]; then
+	printf 'Content-Type: application/json\r\n\r\n{"statusCode":403,"error":"method not allowed"}'
+	exit 0
+fi
+
+R=$(ubus call "$OBJ" "$M" "$ARGS" 2>&1)
+[ -n "$R" ] || R='{"statusCode":9000,"statusString":"Success","result":{}}'
+case "$R" in
+	\{*)
+		printf 'Content-Type: application/json\r\n\r\n%s' "$R"
+		;;
+	*)
+		E=$(printf '%s' "$R" | tr '\n' ' ' | sed 's/"/\\"/g')
+		printf 'Content-Type: application/json\r\n\r\n{"statusCode":500,"error":"%s"}' "$E"
+		;;
+esac
