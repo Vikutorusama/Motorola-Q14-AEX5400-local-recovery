@@ -104,6 +104,8 @@ Este repositorio contiene el procedimiento **realmente ejecutado y verificado en
 
 ## Licencia y créditos
 
+- **Licencia: [MIT](LICENSE)** — podés usar, modificar y compartir libremente (incluso
+  con uso comercial), manteniendo el aviso de copyright.
 - Procedimiento y scripts: hecho a mano, verificando cada paso en el equipo.
 - Fuente oficial del fabricante (plataforma): `github.com/MinimSecure/unum-sdk` (Apache-2.0).
 - Proyectos comunidad que inspiraron el enfoque (solo Q11, los scripts no transfieren):
